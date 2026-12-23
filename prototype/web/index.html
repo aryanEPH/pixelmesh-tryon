@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixelMesh Try-On</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="control-rail" aria-label="Garment controls">
+      <header class="brand-header">
+        <div class="brand-title-row">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div>
+            <h1>PixelMesh Try-On</h1>
+            <p class="brand-sub">Two-photo voxel garment studio</p>
+          </div>
+        </div>
+        <div class="status-badges">
+          <span id="badge-engine" class="badge badge-neutral" title="Active mesh generation backend">
+            <span class="badge-dot"></span>
+            <span id="badge-engine-text">engine: —</span>
+          </span>
+          <span id="badge-seg" class="badge badge-neutral" title="Active background segmentation path">
+            <span class="badge-dot"></span>
+            <span id="badge-seg-text">seg: —</span>
+          </span>
+        </div>
+      </header>
+
+      <div class="rail-scroll">
+        <section class="panel-section">
+          <div class="section-label">Garment Category</div>
+          <div class="segmented-group" role="group" aria-label="Garment category">
+            <button type="button" class="seg-btn active" data-category="t-shirt">T-Shirt</button>
+            <button type="button" class="seg-btn" data-category="hoodie">Hoodie</button>
+            <button type="button" class="seg-btn" data-category="pants">Pants</button>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-row">
+            <span class="section-label">Input Photos</span>
+            <span class="hint-text">PNG / JPG / WEBP</span>
+          </div>
+          <div class="dropzone-grid">
+            <label class="dropzone" id="drop-front" for="file-front">
+              <input id="file-front" type="file" accept="image/*" hidden />
+              <img id="thumb-front" class="drop-thumb" alt="Front garment preview" />
+              <div class="drop-overlay">
+                <span class="drop-title">Front</span>
+                <span class="drop-sub" id="name-front">front.png</span>
+              </div>
+            </label>
+            <label class="dropzone" id="drop-back" for="file-back">
+              <input id="file-back" type="file" accept="image/*" hidden />
+              <img id="thumb-back" class="drop-thumb" alt="Back garment preview" />
+              <div class="drop-overlay">
+                <span class="drop-title">Back</span>
+                <span class="drop-sub" id="name-back">back.png</span>
+              </div>
+            </label>
+          </div>
+          <button type="button" id="btn-sample" class="btn btn-sample">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M10 2.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L10 12.6 6 14.8l.9-4.5-3.4-3.1 4.6-.5L10 2.5z" stroke-linejoin="round"/>
+            </svg>
+            Use Sample Garments
+          </button>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-label">Mesh Parameters</div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <label for="slider-resolution">Pixel Resolution</label>
+              <span class="mono-val" id="val-resolution">32 × 32</span>
+            </div>
+            <input id="slider-resolution" type="range" min="16" max="64" step="8" value="32" />
+            <div class="range-ticks">
+              <span>16</span><span>24</span><span>32</span><span>40</span><span>48</span><span>56</span><span>64</span>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <span>Color Quantization</span>
+              <span class="mono-val" id="val-quantize">16 colors</span>
+            </div>
+            <div class="segmented-group segmented-compact" role="group" aria-label="Color quantization">
+              <button type="button" class="quant-btn" data-colors="0">Off</button>
+              <button type="button" class="quant-btn" data-colors="8">8</button>
+              <button type="button" class="quant-btn active" data-colors="16">16</button>
+              <button type="button" class="quant-btn" data-colors="32">32</button>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <label for="slider-depth">Chunky Depth</label>
+              <span class="mono-val" id="val-depth">0.022 m</span>
+            </div>
+            <input id="slider-depth" type="range" min="0.008" max="0.045" step="0.001" value="0.022" />
+          </div>
+
+          <label class="checkbox-row" title="Uses rembg/onnxruntime if installed and model is cached; automatically falls back offline to the deterministic algorithmic mask.">
+            <input id="chk-ml-rembg" type="checkbox" />
+            <span>Try ML background removal (<code>rembg</code>)</span>
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <button type="button" id="btn-generate" class="btn btn-primary">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span id="btn-generate-label">Generate 3D Try-On</span>
+          </button>
+          <div class="download-row">
+            <a id="dl-scene" class="btn btn-secondary disabled" href="#" download="tryon-scene.glb" aria-disabled="true">
+              Download Scene .glb
+            </a>
+            <a id="dl-garment" class="btn btn-secondary disabled" href="#" download="garment.glb" aria-disabled="true">
+              Garment Only .glb
+            </a>
+          </div>
+          <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-row">
+            <span class="section-label">Pixel Grid Inspector</span>
+            <span class="hint-text mono" id="inspector-dims">—</span>
+          </div>
+          <div class="inspector-grid">
+            <figure class="inspector-cell">
+              <div class="checker-bg">
+                <img id="preview-grid-front" alt="Segmented front pixel grid" />
+              </div>
+              <figcaption id="inspector-label-front">Front N×N</figcaption>
+            </figure>
+            <figure class="inspector-cell">
+              <div class="checker-bg">
+                <img id="preview-grid-back" alt="Segmented back pixel grid" />
+              </div>
+              <figcaption id="inspector-label-back">Back N×N</figcaption>
+            </figure>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="viewport-pane" aria-label="3D viewport">
+      <div id="canvas-container" class="canvas-container"></div>
+
+      <div class="viewport-toolbar" role="toolbar" aria-label="Viewport tools">
+        <div class="toolbar-group">
+          <button type="button" id="toggle-garment" class="tool-btn active" aria-pressed="true" title="Toggle Garment visibility">
+            Garment
+          </button>
+          <button type="button" id="toggle-mannequin" class="tool-btn active" aria-pressed="true" title="Toggle Mannequin visibility">
+            Mannequin
+          </button>
+          <button type="button" id="toggle-wireframe" class="tool-btn" aria-pressed="false" title="Toggle Wireframe overlay">
+            Wireframe
+          </button>
+        </div>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <div class="toolbar-group">
+          <button type="button" class="tool-btn cam-btn" data-cam="front">Front</button>
+          <button type="button" class="tool-btn cam-btn" data-cam="back">Back</button>
+          <button type="button" class="tool-btn cam-btn active" data-cam="three-quarter">3/4</button>
+          <button type="button" class="tool-btn cam-btn" data-cam="reset">Reset</button>
+        </div>
+      </div>
+
+      <div id="loading-overlay" class="loading-overlay hidden" aria-hidden="true">
+        <div class="loading-card">
+          <div class="loader-ring"></div>
+          <span id="loading-text">Building pixel mesh…</span>
+        </div>
+      </div>
+
+      <footer class="viewport-footer" id="viewport-stats">
+        <span class="stat-item"><span class="stat-key">TRIS</span> <strong id="stat-tris">—</strong></span>
+        <span class="stat-sep">·</span>
+        <span class="stat-item"><span class="stat-key">VERTS</span> <strong id="stat-verts">—</strong></span>
+        <span class="stat-sep">·</span>
+        <span class="stat-item"><span class="stat-key">GRID</span> <strong id="stat-grid">—</strong></span>
+        <span class="stat-sep">·</span>
+        <span class="stat-item"><span class="stat-key">ENGINE</span> <strong id="stat-engine">—</strong></span>
+        <span class="stat-sep">·</span>
+        <span class="stat-item"><span class="stat-key">SEG</span> <strong id="stat-seg">—</strong></span>
+      </footer>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

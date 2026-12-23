@@ -1,0 +1,12 @@
+.venv/
+build/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.DS_Store
+Thumbs.db
+*.log
+prototype/sample_assets/

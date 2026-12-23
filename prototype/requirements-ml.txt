@@ -1,0 +1,10 @@
+# Optional ML background removal dependencies.
+# Install separately only if you want neural segmentation instead of the
+# default deterministic offline algorithmic background removal:
+#   uv pip install -r prototype/requirements-ml.txt
+#
+# Note: rembg downloads a model (~170 MB) on first use when online.
+# When unavailable or offline, the pipeline automatically falls back to
+# the deterministic algorithmic segmentation path.
+rembg==2.0.61
+onnxruntime==1.20.1
